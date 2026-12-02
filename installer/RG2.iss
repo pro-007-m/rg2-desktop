@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.7.1"
+  #define AppVersion "1.8.0"
 #endif
 #ifndef AppGuid
   #define AppGuid "8A0E0E87-2DC8-4E66-857F-E5881EAA379E"

@@ -140,7 +140,15 @@ public partial class MainWindow : Window
                 if (IsLocalUri(args.Uri)) core.Navigate(args.Uri);
                 else if (args.IsUserInitiated) OpenExternalLink(args.Uri);
             };
-            core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
+            core.PermissionRequested += (_, args) =>
+            {
+                args.SavesInProfile = false;
+                bool scanner = args.PermissionKind == CoreWebView2PermissionKind.Camera &&
+                    args.IsUserInitiated && IsUpdateMessageSource(core.Source) &&
+                    Uri.TryCreate(args.Uri, UriKind.Absolute, out Uri? origin) &&
+                    IsLocalUri(args.Uri) && origin.IsDefaultPort && origin.UserInfo.Length == 0;
+                args.State = scanner ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            };
             core.DownloadStarting += (_, args) => args.Cancel = true;
 
             // The UI and imported articles are local. Remote links open only on a user's click.

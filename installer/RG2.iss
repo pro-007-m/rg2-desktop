@@ -91,8 +91,8 @@ Filename: "{app}\RG2.install.ini"; Section: "Installation"; Key: "Version"; Stri
 Root: HKCU; Subkey: "{#AppRegKey}"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletekey
 
 [Icons]
-Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\RG2.Desktop.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\{#AppTitle}"; Filename: "{app}\RG2.Desktop.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\RG2.Desktop.exe"; WorkingDir: "{app}"; IconFilename: "{app}\TwistForge.ico"
+Name: "{userdesktop}\{#AppTitle}"; Filename: "{app}\RG2.Desktop.exe"; WorkingDir: "{app}"; IconFilename: "{app}\TwistForge.ico"; Tasks: desktopicon
 
 #if AppGuid == "8A0E0E87-2DC8-4E66-857F-E5881EAA379E"
 [InstallDelete]

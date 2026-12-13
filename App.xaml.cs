@@ -15,6 +15,13 @@ public partial class App : Application
     {
         string name = @"Local\RG2.Desktop.8A0E0E87-2DC8-4E66-857F-E5881EAA379E";
         string? isolated = Environment.GetEnvironmentVariable("RG2_DESKTOP_DATA_DIRECTORY");
+#if COURSE_PREVIEW
+        if (string.IsNullOrWhiteSpace(isolated))
+        {
+            isolated = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TwistForge", "Course Lab");
+            Environment.SetEnvironmentVariable("RG2_DESKTOP_DATA_DIRECTORY", isolated);
+        }
+#endif
         if (!string.IsNullOrWhiteSpace(isolated) && Path.IsPathFullyQualified(isolated))
             name += "." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(isolated).ToUpperInvariant())))[..16];
         applicationMutex = new Mutex(false, name, out bool created);

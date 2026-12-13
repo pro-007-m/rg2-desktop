@@ -44,6 +44,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+#if COURSE_PREVIEW
+        Title = "TwistForge · КФОП и Roux · Тестовая сборка";
+#endif
         updater = new ReleaseUpdater(DataDirectory, CurrentAppVersion);
         updater.StatusChanged += PostUpdateStatus;
         string iconPath = Path.Combine(AppContext.BaseDirectory, "data", "app-icon.png");

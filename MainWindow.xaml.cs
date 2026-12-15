@@ -45,7 +45,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 #if COURSE_PREVIEW
-        Title = "TwistForge · КФОП и Roux · Тестовая сборка";
+        Title = "TwistForge · Блайнд 3×3 · Тестовая сборка";
 #endif
         updater = new ReleaseUpdater(DataDirectory, CurrentAppVersion);
         updater.StatusChanged += PostUpdateStatus;

@@ -18,7 +18,7 @@ public partial class App : Application
 #if COURSE_PREVIEW
         if (string.IsNullOrWhiteSpace(isolated))
         {
-            isolated = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TwistForge", "Blind Lab");
+            isolated = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TwistForge", "Pocket Lab");
             Environment.SetEnvironmentVariable("RG2_DESKTOP_DATA_DIRECTORY", isolated);
         }
 #endif

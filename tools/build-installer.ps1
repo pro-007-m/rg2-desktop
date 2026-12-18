@@ -22,6 +22,10 @@ $dirty = & git @gitArgs status --porcelain
 if ($dirty -and !$AllowDirty) { throw 'Commit the release before building: executable, source archive and installer must identify one revision.' }
 $sourceRevision = if ($dirty) { $revision+'-local' } else { $revision }
 $publishRoot = Join-Path $releaseRoot ('TwistForge-Desktop-'+$version)
+# A historical alias may share the same NTFS file. Never overwrite an archived release.
+if (Test-Path -LiteralPath (Join-Path $releaseRoot ('TwistForge-Desktop-'+$version+'-checksums.json'))) {
+    throw 'This directory already contains a packaged release. Choose a fresh OutputDirectory.'
+}
 New-Item -ItemType Directory -Path $releaseRoot -Force | Out-Null
 Push-Location $repoRoot
 $sdkEnvironment = @{
@@ -53,6 +57,7 @@ if (!$dirty) {
     & git @gitArgs archive --format=zip -o $sourceZip HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Source archive failed.' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $resources = [ordered]@{}
     $archive = [IO.Compression.ZipFile]::OpenRead($sourceZip)
     try {
         foreach ($entry in $archive.Entries) {
@@ -62,6 +67,7 @@ if (!$dirty) {
             try { $inputStream.CopyTo($memory); $expected = $memory.ToArray() } finally { $inputStream.Dispose(); $memory.Dispose() }
             $actual = [IO.File]::ReadAllBytes($destination)
             $expectedHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($expected))
+            $resources[$entry.FullName.Substring(5)] = $expectedHash
             if ($expectedHash -ne [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($actual))) {
                 $normalized = [Text.Encoding]::UTF8.GetBytes([Text.Encoding]::UTF8.GetString($actual).Replace("`r`n","`n"))
                 if ([IO.Path]::GetExtension($destination) -ne '.json' -or $expectedHash -ne [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($normalized))) { throw ('Published data differs from Git: '+$entry.FullName) }
@@ -69,6 +75,9 @@ if (!$dirty) {
             }
         }
     } finally { $archive.Dispose() }
+    # A release inventories only the shipped resources, never a user's WebView profile.
+    @{Version=$version;Files=$resources} | ConvertTo-Json -Compress -Depth 4 |
+        Set-Content -LiteralPath (Join-Path $publishRoot 'TwistForge.resources.json') -Encoding utf8NoBOM
     $files.Add((Get-Item -LiteralPath $sourceZip))
 }
 & $compilerPath ('/DAppVersion='+$version) ('/DPayloadDir='+$publishRoot) ('/DWebViewInstaller='+$webViewPath) ('/DReleaseDir='+$releaseRoot) (Join-Path $repoRoot 'installer/RG2.iss')
@@ -91,7 +100,12 @@ $legacyRecords = @($files | ForEach-Object {
             throw ('Existing compatibility asset has different bytes: '+$legacyName)
         }
     } else {
-        Copy-Item -LiteralPath $canonical.FullName -Destination $legacyPath
+        # Both release names are immutable. Prefer one set of bytes on NTFS.
+        try { New-Item -ItemType HardLink -Path $legacyPath -Target $canonical.FullName -ErrorAction Stop | Out-Null }
+        catch {
+            if (Test-Path -LiteralPath $legacyPath) { throw }
+            Copy-Item -LiteralPath $canonical.FullName -Destination $legacyPath
+        }
     }
     $legacy = Get-Item -LiteralPath $legacyPath
     if ($legacy.Length -ne $canonical.Length -or (Get-FileHash -LiteralPath $legacyPath -Algorithm SHA256).Hash -ne $expectedHash) {
@@ -101,4 +115,15 @@ $legacyRecords = @($files | ForEach-Object {
 })
 @{version=$version;commit=$sourceRevision;files=$legacyRecords} | ConvertTo-Json -Depth 5 |
     Set-Content -LiteralPath (Join-Path $releaseRoot ('RG2-Desktop-'+$version+'-checksums.json')) -Encoding utf8
+if (!$dirty) {
+    # Never include this local inventory in the public artifact list.
+    $inventory = [ordered]@{}
+    foreach ($item in (Get-ChildItem -LiteralPath $publishRoot -Recurse -File -Force)) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected linked build output' }
+        $relative = [IO.Path]::GetRelativePath($publishRoot, $item.FullName).Replace('\','/')
+        $inventory[$relative] = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    @{version=$version;commit=$sourceRevision;files=$inventory} | ConvertTo-Json -Depth 4 -Compress |
+        Set-Content -LiteralPath (Join-Path $releaseRoot ('TwistForge-Desktop-'+$version+'.payload.json')) -Encoding utf8NoBOM
+}
 Write-Output ($manifest | ConvertTo-Json -Depth 5)

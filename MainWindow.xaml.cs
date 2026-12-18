@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private string themePreference = "system";
     private readonly ReleaseUpdater updater;
     private bool disposed;
+    private bool cleanupStarted;
     private bool documentPickerOpen;
     private static readonly JsonSerializerOptions UpdateJsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private static string CurrentAppVersion
@@ -128,7 +129,14 @@ public partial class MainWindow : Window
                 }
                 catch (Exception error) when (error is JsonException or InvalidOperationException) { /* Ignore malformed renderer messages. */ }
             };
-            core.NavigationCompleted += (_, args) => { if (args.IsSuccess) PostUpdateStatus(updater.CurrentStatus); };
+            core.NavigationCompleted += (_, args) =>
+            {
+                if (!args.IsSuccess) return;
+                PostUpdateStatus(updater.CurrentStatus);
+                if (cleanupStarted || !IsUpdateMessageSource(core.Source)) return;
+                cleanupStarted = true;
+                _ = Task.Run(() => UpdateCleanup.AfterStartup(DataDirectory, CurrentAppVersion));
+            };
             ApplyAppearance();
 
             core.NavigationStarting += (_, args) =>

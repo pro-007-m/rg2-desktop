@@ -21,6 +21,7 @@ static class Program
     {
         Directory.CreateDirectory(ArtifactRoot);
         var tests = new (string Name, Func<Task> Run)[] {
+            ("cleanup preserves future updates, custom files and malformed inventories", CleanupAfterUpdate),
             ("strict release versions and comparisons", Versions),
             ("release origin, flags, assets and duplicate metadata", ReleaseValidation),
             ("canonical branding and exact legacy update compatibility", BrandCompatibility),
@@ -43,6 +44,53 @@ static class Program
         }
         Console.WriteLine($"Updater fixtures: {tests.Length - failed}/{tests.Length} groups, {assertions} assertions. No real installer, user profile or network used.");
         Environment.ExitCode = failed == 0 ? 0 : 1;
+    }
+    static Task CleanupAfterUpdate()
+    {
+        string basePath = FixtureDirectory();
+        string profile = Path.Combine(basePath, "profile"), app = Path.Combine(basePath, "app");
+        string file(string tag, string suffix = "", string brand = "TwistForge")
+        {
+            string dir = Path.Combine(profile, "Updates", tag);
+            Directory.CreateDirectory(dir);
+            string f = Path.Combine(dir, $"{brand}-Desktop-{tag}-Setup-x64.exe{suffix}");
+            File.WriteAllText(f, "fixture");
+            return f;
+        }
+        try
+        {
+            var old = file("1.9.9", brand:"RG2"); var current = file("1.10.0");
+            var partial = file("1.9.9", "." + new string('a',32) + ".part");
+            var future = file("1.10.1"); var bad = file("01.5.0"); var note = file("1.8.0",".txt");
+            var untouched = Path.Combine(profile, "appearance.json");
+            File.WriteAllText(untouched, "{}");
+            UpdateCleanup.PruneDownloads(profile, new(1,10,0));
+            Check(!File.Exists(old) && !File.Exists(current) && !File.Exists(partial), "Installed downloads retained");
+            Check(File.Exists(future) && File.Exists(bad) && File.Exists(note) && File.Exists(untouched), "Unrelated or pending file lost");
+            string data = Directory.CreateDirectory(Path.Combine(app, "data")).FullName;
+            string asset = Path.Combine(data, "obsolete.png"), edited = Path.Combine(data,"edited.js");
+            File.WriteAllText(asset, "old"); File.WriteAllText(edited,"custom");
+            var inventory = Path.Combine(app, UpdateCleanup.Inventory);
+            string hash = Hash(File.ReadAllBytes(asset));
+            var files = new Dictionary<string,string> { ["index.html"]=hash, ["catalog.json"]=hash, ["obsolete.png"]=hash, ["edited.js"]=hash };
+            void publish(string v) => File.WriteAllText(inventory,JsonSerializer.Serialize(new {Version=v,Files=files}));
+            publish("1.9.0");
+            UpdateCleanup.ReconcileResources(app,profile,new(1,9,0));
+            files.Remove("obsolete.png"); files.Remove("edited.js");
+            files["../outside.png"]=hash;
+            publish("1.10.0");
+            UpdateCleanup.ReconcileResources(app,profile,new(1,10,0));
+            Check(File.Exists(asset), "Unsafe inventory accepted");
+            files.Remove("../outside.png");
+            publish("1.10.0");
+            UpdateCleanup.ReconcileResources(app,profile,new(1,10,0));
+            Check(!File.Exists(asset) && File.Exists(edited), "Only unchanged retired data should go");
+            File.WriteAllText(asset,"old");
+            UpdateCleanup.ReconcileResources(app,profile,new(1,10,0));
+            Check(File.Exists(asset), "Repeated cleanup touched unmanaged file");
+        }
+        finally { RemoveFixture(basePath); }
+        return Task.CompletedTask;
     }
     static Task Versions()
     {

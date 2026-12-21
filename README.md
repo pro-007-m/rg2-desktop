@@ -1,3 +1,9 @@
+> **Архив RG2 · Windows**
+>
+> Разработка переехала в [TwistForge](https://github.com/pro-007-m/twistforge-desktop). [Скачать актуальную версию](https://github.com/pro-007-m/twistforge-desktop/releases/latest) · [Сообщить о проблеме](https://github.com/pro-007-m/twistforge-desktop/issues).
+>
+> Этот репозиторий сохранён для перехода со старых версий. Последний выпуск здесь — 1.19.0. Дальнейшие обновления выходят в TwistForge.
+
 <img src="data/app-icon.png" width="128" alt="TwistForge Desktop">
 
 # TwistForge · Desktop
